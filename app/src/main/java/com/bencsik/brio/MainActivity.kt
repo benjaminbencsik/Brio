@@ -258,7 +258,7 @@ private fun BrioApp(vm: BrioViewModel, tv: Boolean, sharedLink: String, clearSha
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (state.selected != null) Box(Modifier.padding(horizontal = 16.dp)) {
-                            DetailsScreen(state, vm, wide, compact, play) { showLink = true }
+                            DetailsScreen(state, vm, wide, compact, play)
                         } else browseState.SaveableStateProvider(tab) {
                             CompositionLocalProvider(LocalPosterFocus provides PosterFocus(focusedPoster, { focusedPoster = it }, posterTargets)) {
                             when {
@@ -594,7 +594,7 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
             modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
     }
 }
-@Composable private fun DetailsScreen(state: UiState, vm: BrioViewModel, wide: Boolean, compact: Boolean, play: (Playback) -> Unit, link: () -> Unit) {
+@Composable private fun DetailsScreen(state: UiState, vm: BrioViewModel, wide: Boolean, compact: Boolean, play: (Playback) -> Unit) {
     val details = state.selected ?: return
     val item = details.title
     var upNext by remember(item.key) { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -699,7 +699,6 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
                 }
             }
         }
-        item { TextButton(onClick = link, modifier = Modifier.focusRing()) { Text("Have a link? Open it directly →") } }
     }
 }
 @Composable private fun HistoryScreen(state: UiState, play: (Playback) -> Unit, remove: (String) -> Unit) {
@@ -926,7 +925,7 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
                 style = MaterialTheme.typography.bodySmall)
         } }
         if (section == "About") item {
-            Text("Brio 0.5.27 · Made for your next great watch", color = Muted)
+            Text("Brio 0.5.28 · Made for your next great watch", color = Muted)
             SettingsPanel("App updates", "Check GitHub for a newer APK and install it directly on this device.") {
                 Button(onClick = {
                     scope.launch {

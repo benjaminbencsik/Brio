@@ -37,7 +37,7 @@ class BrioViewModel(application: Application) : AndroidViewModel(application) {
         sourceJob = viewModelScope.launch {
             update { it.copy(resolving = true, error = null) }
             attempt {
-                val streams = store.resolveSources(
+                val streams = resolveForPlayback(
                     StreamRequest(playback.title.id, playback.title.kind, playback.season, playback.episode, playback.title.imdbId))
                 check(streams.isNotEmpty()) { "No source is available for this saved episode." }
                 update { it.copy(resolving = false) }
@@ -155,7 +155,7 @@ class BrioViewModel(application: Application) : AndroidViewModel(application) {
             attempt {
                 val episodes = BrioCatalog(store.tmdbToken).episodes(item, 1)
                 check(episodes.any { it.number == 1 }) { "Season 1, Episode 1 is not available for this show." }
-                val streams = store.resolveSources(
+                val streams = resolveForPlayback(
                     StreamRequest(item.id, "tv", 1, 1, item.imdbId))
                 check(streams.isNotEmpty()) { "No source was found for Season 1, Episode 1. Your progress has been kept." }
                 // Reset only after a playable source has been resolved.
@@ -179,6 +179,11 @@ class BrioViewModel(application: Application) : AndroidViewModel(application) {
         }
         return null
     }
+    private suspend fun resolveForPlayback(request: StreamRequest): List<Stream> =
+        try { store.resolveSources(request) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { throw IllegalStateException("This video isn’t available to play right now.", e) }
+
     fun findSources(onReady: ((Playback) -> Unit)? = null, target: Pair<Int, Int>? = null, startOver: Boolean = false) {
         val snapshot = _state.value.let { if (target == null) it else it.copy(season = target.first, episode = target.second) }
         val item = snapshot.selected?.title ?: return
@@ -189,7 +194,7 @@ class BrioViewModel(application: Application) : AndroidViewModel(application) {
                 val streams = when {
                     item.demoUrl != null -> listOf(Stream(item.demoUrl!!, "Blender open movie", "HD"))
                     item.kind == "tv" && (snapshot.season == null || snapshot.episode == null) -> error("Choose a season and episode first.")
-                    else -> store.resolveSources(StreamRequest(item.id, item.kind, snapshot.season, snapshot.episode, item.imdbId))
+                    else -> resolveForPlayback(StreamRequest(item.id, item.kind, snapshot.season, snapshot.episode, item.imdbId))
                 }
                 check(streams.isNotEmpty()) { "This video isn’t available to play right now." }
                 update { it.copy(streams = if (target == null) streams else emptyList(), resolving = false) }
