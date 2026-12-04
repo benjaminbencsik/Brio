@@ -9,11 +9,6 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.KeyEvent
 import android.widget.Toast
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceError
-import android.webkit.WebResourceResponse
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
@@ -122,9 +117,6 @@ class PlayerActivity : ComponentActivity() {
     private var newServerUrl by mutableStateOf("")
     private var serverError by mutableStateOf<String?>(null)
     private val attemptedServers = mutableSetOf<Int>()
-    private var webFallback by mutableStateOf<String?>(null)
-    private var webFailure by mutableStateOf(false)
-    private var webView: WebView? = null
     private var servers by mutableStateOf<List<Stream>>(emptyList())
     private var refreshingSources by mutableStateOf(false)
     private var refreshedSources = false
@@ -150,7 +142,6 @@ class PlayerActivity : ComponentActivity() {
             (!television || Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         onBackPressedDispatcher.addCallback(this) {
             when {
-                webFallback != null -> finish()
                 autoplaySeconds > 0 -> cancelAutoplay()
                 trackPicker -> { trackPicker = false; revealControls() }
                 addServer -> addServer = false
@@ -177,11 +168,6 @@ class PlayerActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFB8F36A), onPrimary = Color(0xFF0B101A))) {
                 val player = exo
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
-                    val page = webFallback
-                    if (page != null) {
-                        ProviderPlayer(page)
-                        return@Box
-                    }
                     if (player != null) AndroidView(factory = { context ->
                         PlayerView(context).apply {
                             this.player = player
@@ -262,15 +248,12 @@ class PlayerActivity : ComponentActivity() {
                                     countdown > 0 -> "Trying another server…"
                                     else -> "Connecting to server ${serverIndex + 1}…"
                                 }, color = Color.White)
-                                Text(failedSource?.let { "$it failed. Trying to resume from your last position." }
-                                    ?: "Looking for a working server. You can also choose one below.", color = Color.LightGray)
-                                OutlinedButton(onClick = { serverPicker = true }, modifier = Modifier.focusRing()) { Text("Try different server") }
+                                Text("Brio is trying to connect automatically.", color = Color.LightGray)
                             }
                         }
                     } else if (showActions) {
                         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(20.dp),
                             horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { serverPicker = true }, modifier = Modifier.focusRing()) { Text("Servers · ${servers.size}") }
                             if (playback.season != null && playback.episode != null)
                                 TextButton(onClick = ::openEpisodePicker, modifier = Modifier.focusRing()) { Text("Seasons & episodes") }
                             TextButton(onClick = { trackPicker = true }, modifier = Modifier.focusRing()) { Text("Audio & subtitles") }
@@ -441,7 +424,7 @@ class PlayerActivity : ComponentActivity() {
                     if (!pipMode) error?.let { message ->
                         AlertDialog(onDismissRequest = { error = null }, title = { Text("Playback needs attention") }, text = { Text(message) },
                             confirmButton = { Button(onClick = { error = null; retrySelectedServer(serverIndex) }, modifier = Modifier.focusRing()) { Text("Retry") } },
-                            dismissButton = { TextButton(onClick = { error = null; serverPicker = true }, modifier = Modifier.focusRing()) { Text("Choose server") } })
+                            dismissButton = { TextButton(onClick = { finish() }, modifier = Modifier.focusRing()) { Text("Back") } })
                     }
                 }
             }
@@ -458,89 +441,7 @@ class PlayerActivity : ComponentActivity() {
         }
         loadNextInfo()
     }
-    override fun onStart() {
-        super.onStart()
-        if (webFallback == null) startPlayer() else webView?.onResume()
-    }
-    override fun onPause() {
-        webView?.onPause()
-        super.onPause()
-    }
-    override fun onResume() {
-        super.onResume()
-        webView?.onResume()
-    }
-    @android.annotation.SuppressLint("SetJavaScriptEnabled")
-    @Composable private fun ProviderPlayer(page: String) {
-        var loading by remember(page) { mutableStateOf(true) }
-        var attempt by remember(page) { mutableIntStateOf(0) }
-        LaunchedEffect(page, attempt) {
-            delay(15000)
-            if (loading) webFailure = true
-        }
-        Box(Modifier.fillMaxSize()) {
-            AndroidView(factory = { context ->
-                WebView(context).apply {
-                    webView = this
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    keepScreenOn = true
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.setSupportMultipleWindows(false)
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.mediaPlaybackRequiresUserGesture = true
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            if (!request.isForMainFrame) return request.url.scheme != "https"
-                            return request.url.scheme != "https" ||
-                                request.url.host != "vixsrc.to" || request.url.path?.trimEnd('/') !=
-                                android.net.Uri.parse(page).path?.trimEnd('/')
-                        }
-                        override fun onPageCommitVisible(view: WebView, url: String) {
-                            loading = false
-                        }
-                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                            if (request.isForMainFrame) webFailure = true
-                        }
-                        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                            if (request.isForMainFrame) webFailure = true
-                        }
-                    }
-                    loadUrl(page)
-                    requestFocus()
-                }
-            }, onRelease = { view ->
-                if (webView === view) webView = null
-                view.stopLoading()
-                view.destroy()
-            }, modifier = Modifier.fillMaxSize())
-            TextButton(onClick = { finish() }, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().focusRing()) {
-                Text("← Back", color = Color.White)
-            }
-            TextButton(onClick = {
-                loading = true
-                webFailure = false
-                attempt++
-                webView?.loadUrl(page)
-            }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
-                .background(Color.Black.copy(alpha = 0.75f)).focusRing()) { Text("Retry", color = Color.White) }
-            if (loading && !webFailure) CircularProgressIndicator(Modifier.align(Alignment.Center))
-            if (webFailure) AlertDialog(onDismissRequest = { finish() },
-                title = { Text("Player unavailable") },
-                text = { Text("The source didn't load inside Brio.") },
-                confirmButton = { TextButton(onClick = {
-                    loading = true
-                    webFailure = false
-                    attempt++
-                    webView?.loadUrl(page)
-                }) { Text("Retry") } },
-                dismissButton = { TextButton(onClick = { finish() }) { Text("Back") } })
-        }
-    }
+    override fun onStart() { super.onStart(); startPlayer() }
     override fun onPictureInPictureModeChanged(inPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig)
         pipMode = inPictureInPictureMode
@@ -594,12 +495,6 @@ class PlayerActivity : ComponentActivity() {
         refreshingSources = false
         reachedReady = false
         connecting = true; countdown = 0; error = null; finished = false; introSkipped = false; focusIntroAction = false; focusPlayerAction = false
-        val webPage = providerPlayerUrl(playback.title.id, playback.title.kind, playback.season, playback.episode)
-        if (webPage != null && servers[index].url == webPage) {
-            webFailure = false
-            webFallback = webPage
-            return
-        }
         connectionJob = lifecycleScope.launch {
             try {
                 val source = withTimeout(20000) { prepareStream(servers[index], store.debridToken) }
@@ -683,8 +578,7 @@ class PlayerActivity : ComponentActivity() {
         connecting = false
         refreshingSources = false
         countdown = 0
-        error = rejectedSource?.let { "$it denied playback (HTTP 403), and no backup could play. Try another source or add one in Settings → Sources." }
-            ?: "${failedSource ?: "The source"} couldn’t play this video. Retry or choose a server to resume at your last position."
+        error = "This video isn’t available to play right now. Try again or pick another title."
     }
     private fun attachPlayer(generation: Int) {
         val stream = playback.stream

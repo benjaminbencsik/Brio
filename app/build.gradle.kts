@@ -11,8 +11,8 @@ android {
         applicationId = "com.bencsik.brio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "0.5.26"
+        versionCode = 39
+        versionName = "0.5.27"
     }
     signingConfigs {
         getByName("debug") {

@@ -191,7 +191,7 @@ class BrioViewModel(application: Application) : AndroidViewModel(application) {
                     item.kind == "tv" && (snapshot.season == null || snapshot.episode == null) -> error("Choose a season and episode first.")
                     else -> store.resolveSources(StreamRequest(item.id, item.kind, snapshot.season, snapshot.episode, item.imdbId))
                 }
-                check(streams.isNotEmpty()) { "No sources were found. Try a direct link or another provider." }
+                check(streams.isNotEmpty()) { "This video isn’t available to play right now." }
                 update { it.copy(streams = if (target == null) streams else emptyList(), resolving = false) }
                 if (onReady != null) {
                     onReady(Playback(item, streams.first(), snapshot.season, snapshot.episode, streams, startOver = startOver))

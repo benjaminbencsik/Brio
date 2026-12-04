@@ -676,9 +676,7 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
             }
             if (currentHistory != null) TextButton(onClick = { vm.findSources(play, startOver = true) },
                 enabled = !state.resolving, modifier = Modifier.focusRing()) { Text("Start over") }
-            if (state.streams.isNotEmpty()) TextButton(onClick = { vm.findSources() },
-                modifier = Modifier.focusRing()) { Text("Choose source · ${state.streams.size}") }
-            else if (item.kind == "tv" && state.episode == null) Text("Choose an episode to play.", color = Muted)
+            if (item.kind == "tv" && state.episode == null) Text("Choose an episode to play.", color = Muted)
         }
         if (item.kind == "tv") {
             upNext?.let { target ->
@@ -699,11 +697,6 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
                     border = BorderStroke(1.dp, if (state.episode == episode.number) Lime else Slate)) {
                     Text("${if (watched) "✓ " else ""}${episode.number}. ${episode.name}", modifier = Modifier.fillMaxWidth())
                 }
-            }
-        }
-        items(state.streams) { stream ->
-            Button(onClick = { vm.playSource(stream, play) }, enabled = !state.resolving, modifier = Modifier.fillMaxWidth().focusRing(), colors = ButtonDefaults.buttonColors(containerColor = Slate, contentColor = Color.White)) {
-                Text("▶  ${stream.name}   ·   ${stream.quality}", modifier = Modifier.fillMaxWidth().padding(8.dp))
             }
         }
         item { TextButton(onClick = link, modifier = Modifier.focusRing()) { Text("Have a link? Open it directly →") } }
@@ -933,7 +926,7 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
                 style = MaterialTheme.typography.bodySmall)
         } }
         if (section == "About") item {
-            Text("Brio 0.5.26 · Made for your next great watch", color = Muted)
+            Text("Brio 0.5.27 · Made for your next great watch", color = Muted)
             SettingsPanel("App updates", "Check GitHub for a newer APK and install it directly on this device.") {
                 Button(onClick = {
                     scope.launch {
