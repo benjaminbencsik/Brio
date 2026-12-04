@@ -38,7 +38,9 @@ internal suspend fun aggregateSources(providers: List<suspend () -> List<Stream>
 }
 
 suspend fun resolveConfiguredSources(endpoint: String, tmdbToken: String, request: StreamRequest): List<Stream> {
-    val endpoints = normalizeProviderEndpoints(endpoint)
+    val endpoints = endpoint.lineSequence().map(String::trim).filter(String::isNotEmpty)
+        .mapNotNull { runCatching { normalizeProviderEndpoint(it) }.getOrNull() }
+        .distinct().take(6).toList()
     val providers = endpoints.map { normalized -> suspend {
             if (normalized.toHttpUrlOrNull()!!.encodedPath.endsWith("/manifest.json")) {
                 val imdbId = request.imdbId ?: MediaRepository(tmdbToken).imdbId(request)

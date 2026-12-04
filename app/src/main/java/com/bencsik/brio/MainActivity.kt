@@ -236,16 +236,13 @@ private fun BrioApp(vm: BrioViewModel, tv: Boolean, sharedLink: String, clearSha
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        Box(Modifier.align(if (tv) Alignment.CenterEnd else Alignment.CenterStart)) {
+                        if (!tv) Box(Modifier.align(Alignment.CenterStart)) {
                             TextButton(onClick = { menu = true }, modifier = Modifier.focusRing()
                                 .semantics { contentDescription = "More options" }) {
                                 Text(if (tv) "⋯  More" else if (wide) "☰  More" else "☰", color = Color.White)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (!tv) DropdownMenuItem(text = { Text("Continue watching") }, onClick = { menu = false; navigate("Continue") }, modifier = Modifier.focusRing())
-                                DropdownMenuItem(text = { Text("Real-Debrid") }, onClick = { menu = false; navigate("Debrid") }, modifier = Modifier.focusRing())
-                                DropdownMenuItem(text = { Text("Open link") }, onClick = { menu = false; showLink = true }, modifier = Modifier.focusRing())
-                                if (!tv) DropdownMenuItem(text = { Text("Local file") }, onClick = { menu = false; local() }, modifier = Modifier.focusRing())
                             }
                         }
                         if (!tv) {
@@ -925,7 +922,7 @@ private fun TvNavigationRail(tab: String, categoryParent: String, navigate: (Str
                 style = MaterialTheme.typography.bodySmall)
         } }
         if (section == "About") item {
-            Text("Brio 0.5.28 · Made for your next great watch", color = Muted)
+            Text("Brio 0.5.29 · Made for your next great watch", color = Muted)
             SettingsPanel("App updates", "Check GitHub for a newer APK and install it directly on this device.") {
                 Button(onClick = {
                     scope.launch {
